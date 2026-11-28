@@ -1,4 +1,4 @@
-# Dashboard Famiglia
+# Family Web App (Dashboard Famiglia)
 
 A small, self-hosted Progressive Web App (PWA) that helps one family coordinate
 day-to-day life: who is doing what, where they say they are, who is available
