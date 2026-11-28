@@ -1,0 +1,27 @@
+# Proxy HTTPS della Dashboard Famiglia — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/caddy/Caddyfile
+# Sostituisci famiglia.example.org con il tuo dominio (es. tuo-sottodominio.duckdns.org).
+#
+# Caddy ottiene e rinnova da solo il certificato Let's Encrypt. Perche' ci
+# riesca, prima di avviarlo devono essere gia' vere due cose:
+#   1. famiglia.example.org risolve sull'IP di questo VPS;
+#   2. la porta 80 e' raggiungibile da internet (challenge HTTP-01).
+# Avviarlo prima brucia tentativi contro i limiti di Let's Encrypt.
+
+famiglia.example.org {
+	encode zstd gzip
+
+	# L'applicazione ascolta solo su 127.0.0.1: da internet si passa di qui e
+	# basta. reverse_proxy aggiunge da solo X-Forwarded-For, che e' cio' che
+	# fa comparire l'IP vero nei log dei riscatti chiave (app/routers/auth.py).
+	reverse_proxy 127.0.0.1:8000
+
+	header {
+		# Un anno di HTTPS obbligatorio per questo nome. Da tenere solo quando
+		# il certificato funziona: finche' e' attivo, il browser si rifiuta di
+		# tornare su http anche se glielo si chiede.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+}

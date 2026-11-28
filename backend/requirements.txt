@@ -1,0 +1,11 @@
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+pydantic-settings==2.15.0
+sqlalchemy==2.0.52
+alembic==1.19.2
+pywebpush==2.5.0        # Web Push: JWT VAPID + payload cifrato (Fase 4)
+apscheduler==3.11.3     # scheduler dei promemoria, dentro il processo FastAPI
+
+# Sviluppo e test
+pytest==9.1.1
+httpx2==2.12.0  # client di test richiesto da Starlette >= 1.0

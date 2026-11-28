@@ -1,0 +1,20 @@
+{
+  "name": "Dashboard Famiglia",
+  "short_name": "Famiglia",
+  "description": "Chi e' dove, chi fa cosa, chi e' libero.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2563EB",
+  "lang": "it",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

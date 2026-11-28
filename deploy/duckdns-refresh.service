@@ -1,0 +1,19 @@
+# Rinfresco del sottodominio DuckDNS — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/systemd/system/duckdns-refresh.service
+# Non si abilita: lo fa partire duckdns-refresh.timer.
+
+[Unit]
+Description=Rinfresco del sottodominio DuckDNS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=famiglia
+Group=famiglia
+# Contiene DUCKDNS_DOMAIN e DUCKDNS_TOKEN. Permessi 0600, proprietario famiglia.
+EnvironmentFile=/etc/famiglia/duckdns.env
+ExecStart=/opt/famiglia/deploy/duckdns-refresh.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

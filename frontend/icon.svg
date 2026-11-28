@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <!-- Icona provvisoria: cinque pallini come sulla board. Rifinitura in Fase 7. -->
+  <rect width="180" height="180" rx="40" fill="#2563EB"/>
+  <circle cx="90" cy="58" r="17" fill="#ffffff"/>
+  <circle cx="52" cy="104" r="14" fill="#BFDBFE"/>
+  <circle cx="128" cy="104" r="14" fill="#BFDBFE"/>
+  <circle cx="70" cy="141" r="11" fill="#93C5FD"/>
+  <circle cx="110" cy="141" r="11" fill="#93C5FD"/>
+</svg>

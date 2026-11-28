@@ -1,0 +1,17 @@
+# Quando fare lo snapshot — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/systemd/system/famiglia-backup.timer
+# Si abilita con: sudo systemctl enable --now famiglia-backup.timer
+
+[Unit]
+Description=Snapshot notturno del database della Dashboard Famiglia
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Se il VPS era spento alle 03:30, lo fa appena riacceso invece di saltare
+# il giorno.
+Persistent=true
+# Qualche minuto a caso, per non cadere sull'ora tonda insieme a tutto il resto.
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

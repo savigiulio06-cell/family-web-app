@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard Famiglia</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <!-- iOS onora display:standalone dal 16.4; questo meta copre le versioni precedenti. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Famiglia">
+  <meta name="theme-color" content="#191919">
+  <meta name="color-scheme" content="dark">
+  <!-- Aggiornare insieme la versione di CSS e JS quando cambiano gli asset:
+       anche l'app su Home deve richiedere i file della stessa versione. -->
+  <link rel="stylesheet" href="style.css?v=8.3">
+</head>
+<body>
+
+<!-- Primo accesso: mostrata al posto di tutto il resto finché manca il token. -->
+<section id="key-page" class="access-page" hidden>
+  <div class="access-card">
+    <div class="access-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9"/>
+      </svg>
+    </div>
+    <p class="eyebrow">Famiglia</p>
+    <h1>Primo accesso</h1>
+    <p class="access-intro">
+      Inserisci la chiave che ti ha dato Luca. Serve una volta sola:
+      da quel momento questo telefono verrà riconosciuto automaticamente.
+    </p>
+
+    <p id="standalone-hint" class="hint" hidden>
+      Prima di inserire la chiave, aggiungi questa pagina alla schermata Home:
+      <strong>Condividi &rarr; Aggiungi alla schermata Home</strong>.
+      Poi apri l’app dalla nuova icona e inseriscila lì. La chiave si può usare
+      una sola volta: se la usi in Safari, l’app rimarrà senza accesso.
+    </p>
+
+    <form id="key-form">
+      <p class="form-field">
+        <label for="key">La tua chiave</label>
+        <input type="text" id="key" required
+               autocomplete="off" autocapitalize="characters"
+               autocorrect="off" spellcheck="false"
+               placeholder="ABCD-EFGH-JKMN-PQRS">
+      </p>
+      <p class="form-actions"><button type="submit" class="button-primary">Entra in Famiglia</button></p>
+    </form>
+
+    <p id="key-error" class="error" role="alert" hidden></p>
+  </div>
+</section>
+
+<div id="app" hidden>
+
+  <header class="app-header">
+    <div class="header-main">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9"/>
+        </svg>
+        <h1>Famiglia</h1>
+      </div>
+      <span class="identity"><span class="muted">Ciao,</span> <strong id="me">&nbsp;</strong></span>
+    </div>
+    <details id="app-options" class="options-panel">
+      <summary class="control-summary">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/>
+        </svg>
+        <span>Opzioni</span>
+      </summary>
+      <div class="toolbar">
+        <button type="button" id="refresh">Aggiorna</button>
+        <!-- Compaiono solo dove le notifiche sono possibili: fuori da un
+             contesto sicuro (http in LAN) il service worker non esiste. -->
+        <button type="button" id="enable-push" hidden>Attiva le notifiche</button>
+        <span id="push-state" class="muted" hidden>Notifiche attive</span>
+        <button type="button" id="test-push" hidden>Prova notifiche</button>
+        <span id="updated" class="muted"></span>
+      </div>
+    </details>
+  </header>
+
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <!-- Compare se una voce in board (in corso o prossima) e' segnata come
+       variazione dal programma fisso. Si chiude solo per questa sessione. -->
+  <p id="variation-banner" class="hint banner" hidden>
+    <span>Ci sono variazioni al programma di questa settimana</span>
+    <button type="button" id="dismiss-variation" aria-label="Chiudi">Ok</button>
+  </p>
+
+  <main id="main-content">
+
+    <section id="board-section" class="page-section">
+      <div class="section-heading">
+        <h2>Adesso</h2>
+        <p class="muted">La famiglia, in questo momento.</p>
+      </div>
+      <!-- Solo in "La mia area" (vedi setTab): nascosto qui perche' si parte da "Tutti". -->
+      <details id="entry-editor" class="editor" hidden>
+        <summary class="editor-toggle">Aggiungi attività</summary>
+        <form id="entry-form" class="editor-body">
+          <h3 id="form-title">Nuova attività</h3>
+          <input type="hidden" id="entry-id" value="">
+
+          <div class="form-grid">
+            <!-- Compare solo a chi gestisce qualcuno (Person.managed_by_id):
+                 per tutti gli altri l'unica opzione sarebbe "Io". Piu' caselle
+                 spuntate = la stessa attivita' per ciascuna persona. -->
+            <div id="entry-person-row" class="form-field form-field-wide" hidden>
+              <span class="field-label" id="entry-people-label">Per chi</span>
+              <div id="entry-people" class="checks" role="group" aria-labelledby="entry-people-label"></div>
+            </div>
+
+            <p class="form-field form-field-wide">
+              <label for="label">Luogo o attività</label>
+              <input type="text" id="label" maxlength="120" required
+                     placeholder="es. palestra, a casa, in ufficio">
+            </p>
+
+            <p class="form-field">
+              <label for="start-at">Inizio <span class="muted">(se vuoto, adesso)</span></label>
+              <input type="datetime-local" id="start-at">
+            </p>
+
+            <p class="form-field">
+              <label for="end-at">Fine <span class="muted">(facoltativa)</span></label>
+              <input type="datetime-local" id="end-at">
+            </p>
+          </div>
+
+          <p class="check">
+            <input type="checkbox" id="is-available">
+            <label for="is-available">Disponibile comunque</label>
+          </p>
+
+          <p class="check">
+            <input type="checkbox" id="is-variation">
+            <label for="is-variation">Variazione dal programma fisso</label>
+          </p>
+
+          <p class="form-actions">
+            <button type="submit" class="button-primary">Salva attività</button>
+            <button type="button" id="cancel" hidden>Annulla</button>
+          </p>
+        </form>
+      </details>
+      <div id="board"></div>
+    </section>
+
+    <!-- Solo in "Tutti": vista di sola lettura, piu' persone insieme, una
+         Settimana Fissa. Lo strumento per costruire il programma e' la
+         sezione dopo, in "La mia area". -->
+    <section id="calendar-section" class="page-section">
+      <div class="section-heading">
+        <h2>Settimana Fissa</h2>
+        <p class="muted">Gli impegni che si ripetono ogni settimana.</p>
+      </div>
+      <details id="calendar-filter" class="people-filter">
+        <summary class="control-summary">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/>
+          </svg>
+          <span>Persone</span>
+        </summary>
+        <div id="calendar-people" class="checks"></div>
+      </details>
+      <p id="calendar-scroll-hint" class="scroll-hint muted">Scorri per vedere gli altri giorni <span aria-hidden="true">&rarr;</span></p>
+      <div class="calendar-scroll" tabindex="0" role="region" aria-label="Calendario della Settimana Fissa, da lunedì a domenica" aria-describedby="calendar-scroll-hint">
+        <div id="calendar"></div>
+      </div>
+    </section>
+
+    <!-- Solo in "La mia area": qui si costruisce il proprio programma fisso
+         (o quello di chi si gestisce), una persona alla volta. -->
+    <section id="slot-section" class="page-section" hidden>
+      <div class="section-heading">
+        <h2>Programma fisso</h2>
+        <p class="muted">Organizza gli impegni che tornano ogni settimana.</p>
+      </div>
+      <!-- Di chi e' il programma mostrato qui sotto. Compare solo a chi
+           gestisce qualcuno: per gli altri sarebbe sempre e solo "Io". -->
+      <p id="slot-person-row" class="form-field person-picker">
+        <label for="slot-person">Programma di</label>
+        <select id="slot-person"></select>
+      </p>
+      <div id="slots"></div>
+
+      <!-- Compare solo se posso inserire per la persona scelta (io o chi gestisco). -->
+      <form id="slot-form" hidden>
+        <details id="slot-editor" class="editor">
+          <summary class="editor-toggle">Aggiungi impegno fisso</summary>
+          <div class="editor-body">
+            <h3>Nuovo impegno fisso</h3>
+
+            <div class="form-grid">
+              <!-- Come "Per chi" nelle attivita': solo per chi gestisce qualcuno. -->
+              <div id="slot-people-row" class="form-field form-field-wide" hidden>
+                <span class="field-label" id="slot-people-label">Per chi</span>
+                <div id="slot-people" class="checks" role="group" aria-labelledby="slot-people-label"></div>
+              </div>
+
+              <!-- Un impegno per ogni giorno spuntato (e per ogni persona). -->
+              <div class="form-field form-field-wide">
+                <span class="field-label" id="slot-weekdays-label">Giorni</span>
+                <div id="slot-weekdays" class="weekday-picker" role="group" aria-labelledby="slot-weekdays-label"></div>
+              </div>
+
+              <p class="form-field form-field-wide">
+                <label for="slot-label">Attività</label>
+                <input type="text" id="slot-label" maxlength="120" required
+                       placeholder="es. nuoto, dai nonni">
+              </p>
+
+              <p class="form-field form-field-wide">
+                <label for="slot-location">Luogo <span class="muted">(facoltativo)</span></label>
+                <input type="text" id="slot-location" maxlength="120"
+                       placeholder="es. piscina comunale">
+              </p>
+
+              <p class="times form-field-wide">
+                <span>
+                  <label for="slot-start">Dalle <span class="muted">(facoltativo)</span></label>
+                  <input type="time" id="slot-start">
+                </span>
+                <span>
+                  <label for="slot-end">Alle</label>
+                  <input type="time" id="slot-end">
+                </span>
+              </p>
+            </div>
+
+            <p class="form-actions"><button type="submit" class="button-primary">Aggiungi impegno</button></p>
+          </div>
+        </details>
+      </form>
+    </section>
+
+    <section id="task-section" class="page-section">
+      <div class="section-heading">
+        <h2>Compiti aperti</h2>
+        <p class="muted">Le cose da fare, insieme.</p>
+      </div>
+      <ul id="tasks"></ul>
+
+      <!-- Solo in "Tutti" (vedi setTab). -->
+      <details id="task-editor" class="editor">
+        <summary class="editor-toggle">Aggiungi compito</summary>
+        <form id="task-form" class="editor-body">
+          <h3>Nuovo compito</h3>
+
+          <div class="form-grid">
+            <p class="form-field form-field-wide">
+              <label for="task-title">Cosa serve</label>
+              <input type="text" id="task-title" maxlength="120" required
+                     placeholder="es. andare a prendere le sorelle">
+            </p>
+
+            <p class="check">
+              <input type="checkbox" id="task-recurring">
+              <label for="task-recurring">Si ripete ogni settimana</label>
+            </p>
+
+            <p class="form-field" id="task-due-row">
+              <label for="task-due">Entro</label>
+              <input type="datetime-local" id="task-due" required>
+            </p>
+
+            <p class="form-field" id="task-remind-row">
+              <label for="task-remind">
+                Promemoria <span class="muted">(facoltativo)</span>
+              </label>
+              <input type="datetime-local" id="task-remind">
+            </p>
+
+            <!-- Compito ricorrente: al posto di data e ora, i giorni e un
+                 orario. Il compito del giorno lo crea il server (vedi
+                 createRecurringTasks in app.js). -->
+            <div class="form-field form-field-wide" id="task-weekdays-row" hidden>
+              <span class="field-label" id="task-weekdays-label">Giorni</span>
+              <div id="task-weekdays" class="weekday-picker" role="group" aria-labelledby="task-weekdays-label"></div>
+            </div>
+
+            <p class="form-field" id="task-due-time-row" hidden>
+              <label for="task-due-time">Entro le</label>
+              <input type="time" id="task-due-time">
+            </p>
+
+            <p class="form-field" id="task-remind-time-row" hidden>
+              <label for="task-remind-time">
+                Promemoria alle <span class="muted">(facoltativo)</span>
+              </label>
+              <input type="time" id="task-remind-time">
+            </p>
+          </div>
+
+          <p class="form-actions"><button type="submit" class="button-primary">Aggiungi compito</button></p>
+        </form>
+      </details>
+
+      <!-- Solo in "Tutti", e solo se ce n'e' almeno uno (vedi
+           updateRecurringVisibility): i modelli da cui nasce ogni settimana il
+           compito del giorno. Si cancellano e basta: per cambiare giorno o ora
+           si ricreano. -->
+      <details id="recurring-block" class="editor" hidden>
+        <summary class="editor-toggle" id="recurring-summary">Compiti ricorrenti</summary>
+        <div class="editor-body">
+          <ul id="recurring-tasks"></ul>
+        </div>
+      </details>
+    </section>
+
+    <!-- Solo in "Case": le tre case di famiglia, chi ci va e quando
+         (prenotazioni, non esclusive) e la cambusa di ciascuna. Vedi docs/case.md. -->
+    <section id="houses-section" class="page-section" hidden>
+      <div class="section-heading">
+        <h2>Case</h2>
+        <p class="muted">Chi va dove, e cosa serve in casa.</p>
+      </div>
+
+      <p id="houses-empty" class="hint" hidden>
+        Nessuna casa configurata: sul server va lanciato lo script di seed.
+      </p>
+
+      <div class="house-bar">
+        <p class="form-field house-picker">
+          <label for="house-select">Casa</label>
+          <select id="house-select"></select>
+        </p>
+        <div class="subtabs" role="tablist" aria-label="Sezione della casa">
+          <button type="button" id="subtab-bookings" class="subtab active" role="tab" aria-selected="true">Prenotazioni</button>
+          <button type="button" id="subtab-pantry" class="subtab" role="tab" aria-selected="false">Cambusa</button>
+        </div>
+      </div>
+
+      <div id="bookings-panel">
+        <div class="view-toggle" role="group" aria-label="Vista delle prenotazioni">
+          <button type="button" id="view-calendar" class="toggle active" aria-pressed="true">Calendario</button>
+          <button type="button" id="view-list" class="toggle" aria-pressed="false">Elenco</button>
+        </div>
+
+        <!-- Compare dopo aver salvato una prenotazione normale sopra una
+             prioritaria dei proprietari: la stessa cosa arriva anche via push. -->
+        <p id="booking-warning" class="hint banner-priority" hidden></p>
+
+        <div id="booking-calendar" class="month">
+          <div class="month-nav">
+            <button type="button" id="month-prev" aria-label="Mese precedente">&lsaquo;</button>
+            <h3 id="month-title">&nbsp;</h3>
+            <button type="button" id="month-next" aria-label="Mese successivo">&rsaquo;</button>
+          </div>
+          <div id="month-grid" class="month-grid" role="grid" aria-labelledby="month-title"></div>
+          <p class="legend muted"><span class="priority-mark" aria-hidden="true">&#9733;</span> prenotazione prioritaria dei proprietari</p>
+          <div id="month-list" class="month-list"></div>
+        </div>
+
+        <div id="booking-list" hidden></div>
+
+        <details id="booking-editor" class="editor">
+          <summary class="editor-toggle">Aggiungi prenotazione</summary>
+          <form id="booking-form" class="editor-body">
+            <h3 id="booking-form-title">Nuova prenotazione</h3>
+            <input type="hidden" id="booking-id" value="">
+
+            <div class="form-grid">
+              <p class="form-field form-field-wide">
+                <label for="booking-house">Casa</label>
+                <select id="booking-house"></select>
+              </p>
+
+              <p class="form-field">
+                <label for="booking-start">Dal</label>
+                <input type="date" id="booking-start" required>
+              </p>
+
+              <p class="form-field">
+                <label for="booking-end">Al <span class="muted">(ultimo giorno, incluso)</span></label>
+                <input type="date" id="booking-end" required>
+              </p>
+
+              <div class="form-field form-field-wide">
+                <span class="field-label">Chi va</span>
+                <!-- Tutte le persone attive, Sofia e Giorgia comprese: nelle
+                     prenotazioni le aggiunge chiunque, non solo chi le gestisce. -->
+                <div id="booking-people" class="checks"></div>
+              </div>
+
+              <p class="form-field form-field-wide">
+                <label for="booking-note">Nota <span class="muted">(facoltativa)</span></label>
+                <input type="text" id="booking-note" maxlength="200"
+                       placeholder="es. portiamo il cane">
+              </p>
+            </div>
+
+            <!-- Compare solo se un proprietario (Nonno, Nonna) e' tra chi
+                 prenota o chi va: e' il server a decidere, qui si evita un 403. -->
+            <p class="check" id="booking-priority-row" hidden>
+              <input type="checkbox" id="booking-priority">
+              <label for="booking-priority">Prenotazione prioritaria <span class="muted">(chi ha già prenotato viene avvisato)</span></label>
+            </p>
+
+            <p class="form-actions">
+              <button type="submit" class="button-primary">Salva prenotazione</button>
+              <button type="button" id="booking-cancel" hidden>Annulla</button>
+            </p>
+          </form>
+        </details>
+      </div>
+
+      <div id="pantry-panel" hidden>
+        <p class="muted pantry-hint">Spunta quello che c’è in casa; lascia vuoto quello che manca. La lista resta: chi parte reintegra, chi arriva controlla.</p>
+        <ul id="products"></ul>
+        <form id="product-form" class="inline-form">
+          <label for="product-name" class="visually-hidden">Nuovo prodotto</label>
+          <input type="text" id="product-name" maxlength="80" required
+                 placeholder="es. carta igienica, acqua, pasta">
+          <button type="submit" class="button-primary">Aggiungi</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- "Tutti" è la vista condivisa; "La mia area" mostra solo me e chi
+       gestisco (es. la mamma vede se stessa, Sofia e Giorgia); "Case" sono le
+       prenotazioni e la cambusa delle case di famiglia. Il cambio tab tra
+       le prime due non rifà la fetch: filtra l'ultima board ricevuta. -->
+  <nav class="bottom-nav" aria-label="Viste della famiglia">
+    <div class="tabs" role="tablist" aria-label="Vista">
+      <button type="button" id="tab-all" class="tab active" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v2"/>
+        </svg>
+        <span>Tutti</span>
+      </button>
+      <button type="button" id="tab-mine" class="tab" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>
+        </svg>
+        <span>La mia area</span>
+      </button>
+      <button type="button" id="tab-houses" class="tab" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>
+        </svg>
+        <span>Case</span>
+      </button>
+    </div>
+  </nav>
+
+</div>
+
+<script src="app.js?v=8.3"></script>
+</body>
+</html>

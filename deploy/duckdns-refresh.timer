@@ -1,0 +1,14 @@
+# Quando rinfrescare DuckDNS — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/systemd/system/duckdns-refresh.timer
+# Si abilita con: sudo systemctl enable --now duckdns-refresh.timer
+
+[Unit]
+Description=Rinfresco settimanale del sottodominio DuckDNS
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=3600
+
+[Install]
+WantedBy=timers.target

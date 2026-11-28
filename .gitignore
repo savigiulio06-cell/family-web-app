@@ -1,0 +1,74 @@
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---------- Ambiente virtuale ----------
+.venv/
+venv/
+env/
+ENV/
+
+# ---------- Segreti e configurazione locale ----------
+# MAI committare: contengono chiavi VAPID, token, credenziali VPS.
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+vapid_private.json
+
+# ---------- Database SQLite ----------
+# Il DB e' dato di famiglia: resta locale/sul VPS, mai nel repo.
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+backups/
+
+# ---------- Test e strumenti ----------
+.pytest_cache/
+.pytest_tmp/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# ---------- Frontend / PWA ----------
+node_modules/
+frontend/dist/
+frontend/build/
+
+# ---------- Log e file temporanei ----------
+*.log
+logs/
+tmp/
+*.bak
+
+# ---------- Editor e OS ----------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ---------- Claude Code ----------
+.claude/settings.local.json
+
+# ---------- Materiale di presentazione (non e' codice app) ----------
+Presentazione Dashboard Famiglia.html

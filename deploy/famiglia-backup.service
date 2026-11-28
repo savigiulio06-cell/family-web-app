@@ -1,0 +1,16 @@
+# Snapshot del database — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/systemd/system/famiglia-backup.service
+# Non si abilita: lo fa partire famiglia-backup.timer.
+
+[Unit]
+Description=Snapshot del database della Dashboard Famiglia
+After=famiglia.service
+
+[Service]
+Type=oneshot
+User=famiglia
+Group=famiglia
+ExecStart=/opt/famiglia/deploy/famiglia-backup.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

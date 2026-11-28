@@ -1,0 +1,44 @@
+# Unit dell'applicazione — Fase 5, vedi docs/deploy.md.
+# Destinazione sul VPS: /etc/systemd/system/famiglia.service
+
+[Unit]
+Description=Dashboard Famiglia (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=famiglia
+Group=famiglia
+WorkingDirectory=/opt/famiglia/backend
+
+# --host 127.0.0.1: non raggiungibile da internet se non passando da Caddy.
+# Anche con il firewall sbagliato, la porta 8000 non risponde da fuori.
+# --workers 1: uno basta e serve. Lo scheduler dei promemoria vive dentro il
+# processo, e N worker vorrebbero dire N scheduler sullo stesso database.
+# --proxy-headers: senza, ogni riga di log direbbe che l'IP e' 127.0.0.1.
+ExecStart=/opt/famiglia/backend/.venv/bin/uvicorn app.main:app \
+          --host 127.0.0.1 --port 8000 --workers 1 \
+          --proxy-headers --forwarded-allow-ips 127.0.0.1
+
+Restart=always
+RestartSec=3
+
+# systemd crea e assegna /var/lib/famiglia da solo: e' l'unico posto scrivibile.
+StateDirectory=famiglia
+StateDirectoryMode=0750
+
+# Con ProtectSystem=strict il resto del filesystem e' in sola lettura, quindi
+# un bug dell'applicazione non puo' scrivere altrove. Effetto collaterale
+# innocuo: Python non riesce a salvare i __pycache__ e li ricalcola a ogni
+# avvio, cosa che a questa dimensione non si misura.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
